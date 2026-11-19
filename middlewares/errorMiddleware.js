@@ -24,6 +24,7 @@ function errorHandler(err, req, res, next) {
   let mensagem =
     err.message ||
     'Ocorreu um erro inesperado ao processar sua solicitação.';
+  let detalhe;
 
   if (
     err.name === 'SequelizeConnectionError' ||
@@ -31,8 +32,14 @@ function errorHandler(err, req, res, next) {
     err.name === 'SequelizeHostNotFoundError'
   ) {
     statusCode = 500;
-    mensagem =
-      'Não foi possível conectar ao banco de dados PostgreSQL (Neon). Verifique a variável DATABASE_URL.';
+    if (!process.env.DATABASE_URL) {
+      mensagem =
+        'A variável de ambiente DATABASE_URL não está configurada neste ambiente (ex.: Vercel Environment Variables).';
+    } else {
+      mensagem =
+        'Não foi possível conectar ao banco de dados PostgreSQL (Neon). Verifique a variável DATABASE_URL.';
+      detalhe = err.message;
+    }
   } else if (err.name === 'SequelizeValidationError') {
     statusCode = 400;
     mensagem = err.errors.map((e) => e.message).join(' ');
@@ -53,6 +60,7 @@ function errorHandler(err, req, res, next) {
     error: mensagem,
     message: mensagem,
     erro: mensagem,
+    ...(detalhe ? { detalhe } : {}),
     ...(err.code ? { codigo: err.code } : {}),
     ...(err.field ? { campo: err.field } : {})
   });
