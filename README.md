@@ -141,16 +141,3 @@ Definidos em [`models/index.js`](models/index.js):
    *(Ou `npm start` para execução sem watch mode.)*
 
 ---
-
-## Deploy na Vercel
-
-1. Suba o repositório `docflow-api` no GitHub (garantindo que `.env` **não** seja commitado — já está no `.gitignore`).
-2. Importe o projeto na **Vercel**.
-3. Configure as **Environment Variables** na Vercel:
-   - `DATABASE_URL` (string de conexão do Neon com `?sslmode=require`)
-   - `JWT_SECRET`
-   - `ENCRYPTION_KEY` (64 caracteres hexadecimais = 32 bytes)
-   - `FRONTEND_URL` e `BASE_URL` (URL do seu Frontend PWA em produção)
-   - `NODE_ENV=production`
-   - *(Opcional)* `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
-4. Faça o deploy — o [`vercel.json`](vercel.json) já roteia todas as rotas para [`app.js`](app.js) e as tabelas são sincronizadas automaticamente no Neon na primeira requisição.
