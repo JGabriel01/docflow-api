@@ -2,39 +2,6 @@
 
 Backend RESTful independente do **DocFlow** (extraído e adaptado da versão `2.0.1`), estruturado para rodar em arquitetura **Serverless na Vercel**, conectado ao **PostgreSQL no Neon** via **Sequelize ORM** e autenticado com **JWT**, pronto para integração com o **Frontend PWA**.
 
----
-
-## O que foi feito na extração e adaptação da v2.0.1
-
-A versão `2.0.1` original era um monólito FullStack (Express + EJS + `express-session` + Prisma). Neste repositório:
-
-1. **Separação Backend/Frontend:**
-   - Toda a camada de interface (`views/*.ejs`, CSS, JS do browser, imagens e `homeRoutes`) e configurações legadas de container (`Dockerfile`, `render.yaml`, `prisma`) foram removidas.
-   - A API responde exclusivamente em **JSON padronizado** (`{ sucesso, message, error, ... }`) e entrega binários decifrados na rota de download.
-
-2. **Migração de ORM e Banco Gerenciado (Sequelize + Neon PostgreSQL):**
-   - Substituição do Prisma pelo **Sequelize ORM** com `pg` e `pg-hstore`.
-   - Conexão configurada em [`config/database.js`](config/database.js) via `DATABASE_URL`, SSL obrigatório (`require: true`, `rejectUnauthorized: false`) e **`dialectModule: require('pg')`** explícito para empacotamento serverless na Vercel.
-   - Sincronização automática e segura das tabelas (`sequelize.sync()`) gerenciada por `syncDatabase()` em [`models/index.js`](models/index.js).
-
-3. **Autenticação Stateless (JWT + `bcryptjs`):**
-   - Substituição de `express-session` + `@quixo3/prisma-session-store` por tokens **JWT** (`jsonwebtoken`) e hash de senhas com `bcryptjs` (JS puro, sem dependência de compilação nativa no build serverless).
-   - Middleware [`middlewares/authMiddleware.js`](middlewares/authMiddleware.js) validando `Authorization: Bearer <token>`, injetando `req.empresa` / `req.user` e liberando requisições preflight `OPTIONS` com status `200`.
-   - Retorno do objeto `user` (sem `senhaHash`) no `POST /auth/login`, `POST /auth/register`, `GET /auth/me` e `PUT /auth/me`.
-
-4. **Preservação Integral de Segurança e Regras de Negócio:**
-   - **Criptografia AES-256-GCM ([`services/cryptoService.js`](services/cryptoService.js)):** arquivos enviados pelos clientes são cifrados em memória (`[iv (12 bytes) | authTag (16 bytes) | ciphertext]`) usando `ENCRYPTION_KEY` (32 bytes / 64 caracteres hex) antes de serem gravados como `BYTEA` (`DataTypes.BLOB('long')`) no PostgreSQL, e decifrados apenas no download autenticado.
-   - **Upload sem disco local ([`middlewares/uploadMiddleware.js`](middlewares/uploadMiddleware.js)):** `multer.memoryStorage()` com validação de tipo (`PDF`, `JPG`, `PNG`) e limite de tamanho (`5 MB`). *(Nota: o limite de payload HTTP na Vercel Serverless é de 4,5 MB).*
-   - **Recuperação de senha serverless:** os tokens de redefinição deixaram de usar `Map` em memória e passaram a ser persistidos no PostgreSQL (`resetPasswordToken` e `resetPasswordExpires` em `Empresa`) com envio opcional via SMTP (`nodemailer`).
-   - **Isolamento Multi-Tenant e Cotas Freemium/Pro:** isolamento estrito por `empresaId`, numeração sequencial por conta (`#1, #2, #3...`), limites do Plano Gratuito (`3` processos, `3` documentos por checklist e sugestões padrão) vs. Plano Pro (`R$ 59,90/mês`, ilimitado + lembretes), conclusão automática ao receber todos os itens, invalidação do link público após conclusão e rejeição com reabertura e links de notificação (WhatsApp/E-mail).
-
-5. **CORS, Preflight e Deploy na Vercel:**
-   - CORS configurado em [`app.js`](app.js) (`origin: '*'`, métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS`, headers `Content-Type, Authorization, Accept, Origin, X-Requested-With`, `optionsSuccessStatus: 200`).
-   - [`vercel.json`](vercel.json) roteando todas as requisições `/(.*)` para [`app.js`](app.js).
-   - [`app.js`](app.js) exporta `module.exports = app` para a Vercel e executa `app.listen()` apenas quando rodado localmente (`require.main === module`).
-
----
-
 ## Stack Tecnológica
 
 - **Runtime & Framework:** Node.js (`>= 20`) + Express
